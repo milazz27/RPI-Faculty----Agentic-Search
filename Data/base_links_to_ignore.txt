@@ -11,7 +11,6 @@ https://faculty.rpi.edu/departments/graduate-education
 https://faculty.rpi.edu/departments/lally-school-management
 https://faculty.rpi.edu/departments/information-technology-and-web-science
 https://faculty.rpi.edu/departments/office-research
-https://faculty.rpi.edu/departments/center-architectural-science-and-ecology-case
 https://faculty.rpi.edu/departments/center-biotechnology-and-interdisciplinary-studies
 https://faculty.rpi.edu/departments/center-computational-innovations-cci
 https://faculty.rpi.edu/departments/center-future-energy-systems-cfes
