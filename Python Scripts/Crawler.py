@@ -9,12 +9,14 @@ import requests
 from urllib.parse import urljoin, urlparse, urldefrag
 from pathlib import Path
 from ExtractInfo import parse_page
+import csv
 
 # GLOBAL VARIABLES #
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 IGNORE_FILE = PROJECT_ROOT / "Data" / "base_links_to_ignore.txt"
 FACULTY_IGNORE_FILE = PROJECT_ROOT / "Data" / "faculty_links_to_ignore.txt"
 BASE_HTML = PROJECT_ROOT / "Data" / "base_html.html"
+FACULTY_DATA = PROJECT_ROOT / "Data" / "faculty_scraped_data.csv"
 FACULTY_DICTIONARY = dict() #key = faculty_profile url; value = Faculty object
 
 def load_links_to_ignore(filepath):
@@ -125,9 +127,48 @@ def extraction_routine(faculty_set):
             print("Extacted Info For ==>", obj.first_name)
             FACULTY_DICTIONARY[f] = obj
 
+def save_csv(faculty_dictionary):
+    """
+    @brief: Saves faculty dictionary contents into a CSV file.
+
+    @param faculty_dictionary: Dictionary where keys are faculty URLs
+                               and values are Faculty objects.
+    @param filename: Output CSV file path.
+    """
+
+    if not faculty_dictionary:
+        print("No faculty data to save.")
+        return
+
+    try:
+        headers = ["faculty_profile_url"] + list(
+            vars(next(iter(faculty_dictionary.values()))).keys()
+        )
+
+        with open(FACULTY_DATA, "w", newline="", encoding="utf-8") as file:
+            writer = csv.DictWriter(file, fieldnames=headers)
+            writer.writeheader()
+
+            for url, faculty in faculty_dictionary.items():
+                row = {
+                    "faculty_profile_url": url,
+                    **vars(faculty)
+                }
+
+                writer.writerow(row)
+
+        print(f"Successfully saved {len(faculty_dictionary)} faculty members.")
+
+    except (OSError, csv.Error) as e:
+        print(f"Error saving CSV: {e}")
 
 
 def simple_crawl_routine(departments):
+    """
+    @brief: simple crawl routine that extracts info from the faculty dir pages
+
+    @param: departments: department pages to collect faculty directory pages from
+    """
     faculty_set = set()
     for u in departments:
         print("🫧 processing==>"+ u)
@@ -139,12 +180,8 @@ def simple_crawl_routine(departments):
     extraction_routine(faculty_set)
 
     print("crawl + scrape complete! 👑🦄")
-
-
-def save_csv():
-    """
-    @brief: loads dictionary into a csv file
-    """
+    print("writing data to csv file")
+    save_csv(FACULTY_DICTIONARY)
 
 
 if __name__ == "__main__":
