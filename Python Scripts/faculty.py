@@ -13,6 +13,8 @@ class Faculty:
     youtube_url = None
     instagram_url = None
     bio = None
+    research_summary = None
+    primary_department = None
 
     core_department = None
     research_areas = None

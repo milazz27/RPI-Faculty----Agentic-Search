@@ -196,6 +196,16 @@ def parse_page(url):
             soup, ".field--name-field-bio"
         )
 
+        # Research Summary
+        faculty_obj.research_summary = get_string(
+            soup, ".field--name-field-research-summary"
+        )
+
+        # Primary Department
+        faculty_obj.primary_department = get_string(
+            soup, ".field--name-field-primary-department"
+        )
+
         # Title
         faculty_obj.title = get_string(
             soup, ".field--name-field-alternate-title"
