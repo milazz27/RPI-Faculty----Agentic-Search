@@ -12,52 +12,30 @@ class Faculty:
     linkedIn_url = None
     youtube_url = None
     instagram_url = None
+    bio = None
 
     core_department = None
-    affiliated_with = None
-    titles = None
+    research_areas = None
+    research_centers = None
+    title = None
     affiliated_departments_links = None
 
     def __init__(self, first_name, last_name, page_url):
         self.first_name = first_name
         self.last_name = last_name
         self.faculty_directory_page_url = page_url
-        self.affiliated_with = []
-        self.titles = []
+        self.research_areas = []
+        self.research_centers = []
         self.affiliated_departments_links = []
 
-        def set_email(self, email):
-            self.email = email
+    def debug(self):
+        print("\n" + "=" * 50)
+        print(f"FACULTY OBJECT: {self.first_name} {self.last_name}")
+        print("=" * 50)
 
-        def set_personal_website(self, url):
-            self.personal_website = url
+        for attribute, value in vars(self).items():
+            print(f"{attribute:30} : {value}")
 
-        def set_phone_number(self, phone):
-            self.phone_number = phone
-
-        def set_office(self, office):
-            self.office = office
-
-        def set_linkedin_url(self, url):
-            self.linkedIn_url = url
-
-        def set_youtube_url(self, url):
-            self.youtube_url = url
-
-        def set_instagram_url(self, url):
-            self.instagram_url = url
-
-        def set_core_department(self, dept):
-            self.core_department = dept
-
-        def add_affiliation(self, affiliation):
-            affiliation = affiliation.strip()
-            if affiliation and affiliation not in self.affiliated_with:
-                self.affiliated_with.append(affiliation)
-
-        def add_title(self, title):
-            title = title.strip()
-            if title and title not in self.titles:
-                self.titles.append(title)
+        print("=" * 50 + "\n")
 
     

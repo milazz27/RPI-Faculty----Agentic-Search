@@ -2,7 +2,7 @@
 This file holds functionality to collect faculty information from their RPI directory pages.
 """
 
-from faculty import Faculty #custom class definition import
+from faculty import * #custom class definition import
 from bs4 import BeautifulSoup
 import requests
 from urllib.parse import urljoin, urlparse, urldefrag
@@ -85,7 +85,9 @@ def parse_research(soup):
 def parse_page(url):
     """
     @brief: orchestrates the extraction of key information from each faculty page
+
     @param: url: url for the page to process
+    @return: returns the faculty object to caller
     """
     soup = collect_page(url)
 
@@ -94,45 +96,48 @@ def parse_page(url):
     firstname = name.split()[0]
     lastname = name.split()[1]
 
+    # init new faculty obj
+    faculty_obj = Faculty(firstname, lastname, url)
+
     #main department
     dept = get_string(soup, ".field--name-field-primary-department a")
+    faculty_obj.core_department = dept
 
     # email
     email = get_string(soup, ".field--name-field-email")
+    faculty_obj.email = email
 
     # personal website
     website = get_string(soup, ".field--name-field-website a")
+    faculty_obj.personal_website = website
 
     # bio
     bio = get_string(soup, ".field--name-field-bio")
+    faculty_obj.bio = bio
 
     # title
     title = get_string(soup, ".field--name-field-alternate-title")
+    faculty_obj.title = title
 
     # extract research areas + centers
     research_tags = parse_research(soup)
+    for ele in research_tags['Research Areas']:
+        faculty_obj.research_areas.append(ele)
+
+    for ele in research_tags['Research Centers']:
+        faculty_obj.research_centers.append(ele)
 
     office = get_string(soup, ".field--name-field-location")
+    faculty_obj.office = office
 
     phone_number = get_string(soup, ".field--name-field-phone-number")
+    faculty_obj.phone_number = phone_number
 
-    # Print Debugging Code (temp)
-    print("First Name:", firstname)
-    print("Last Name:", lastname)
-    print("Email:", email)
-    print("Phone Number:", phone_number)
-    print("Office:", office)
-    print("Website:", website)
-    print("Bio:", bio)
-    print("Title:", title)
-    print("Research Areas:")
-    for ele in research_tags["Research Areas"]:
-        print("\t"+ele)
-    print("Affiliated Research Areas:")
-    for ele in research_tags["Research Areas"]:
-        print("\t"+ele)
+    # debug (temp) to examine contents of the obj
+    faculty_obj.debug()
+
+    return faculty_obj
+
     
-
-
 if __name__ == "__main__":
     parse_page(TEST_URL)
