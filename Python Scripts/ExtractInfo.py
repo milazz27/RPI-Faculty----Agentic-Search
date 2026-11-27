@@ -233,7 +233,7 @@ def parse_page(url):
         )
 
         # Debug
-        faculty_obj.debug()
+        #faculty_obj.debug()
 
         return faculty_obj
 

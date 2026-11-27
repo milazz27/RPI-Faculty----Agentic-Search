@@ -122,19 +122,29 @@ def extraction_routine(faculty_set):
         # double check page has not already been extracted
         if f not in FACULTY_DICTIONARY.keys():
             obj = parse_page(f)
+            print("Extacted Info For ==>", obj.first_name)
             FACULTY_DICTIONARY[f] = obj
 
 
 
-def bfs(visited, hops):
-    """
-    @brief: main crawling procedure following the BFS algorithm with limited hops
+def simple_crawl_routine(departments):
+    faculty_set = set()
+    for u in departments:
+        print("🫧 processing==>"+ u)
+        extract_faculty_pages(u, faculty_set)
 
-    @param: visited: set of links that have already been visited by the search
-    @param: hops: number of hops taken from base of the search
-    @effects: faculty dictionary by adding new faculty information where applicable 
+    print('='*100)
+    print("collecting faculty links complete! 🔥")
+    print("commensing faculty info extraction...")
+    extraction_routine(faculty_set)
+
+    print("crawl + scrape complete! 👑🦄")
+
+
+def save_csv():
     """
-    pass
+    @brief: loads dictionary into a csv file
+    """
 
 
 if __name__ == "__main__":
@@ -146,10 +156,7 @@ if __name__ == "__main__":
     # This is the url that has already been visited
     visited = tup1[1]
 
-    faculty_set = set()
-
-    extract_faculty_pages("https://faculty.rpi.edu/departments/school-engineering", faculty_set)
-    extraction_routine(faculty_set)
+    simple_crawl_routine(to_crawl)
 
 
 
