@@ -8,10 +8,13 @@ from bs4 import BeautifulSoup
 import requests
 from urllib.parse import urljoin, urlparse, urldefrag
 from pathlib import Path
+from ExtractInfo import parse_page
 
 # GLOBAL VARIABLES #
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 IGNORE_FILE = PROJECT_ROOT / "Data" / "base_links_to_ignore.txt"
+FACULTY_IGNORE_FILE = PROJECT_ROOT / "Data" / "faculty_links_to_ignore.txt"
+BASE_HTML = PROJECT_ROOT / "Data" / "base_html.html"
 FACULTY_DICTIONARY = dict() #key = faculty_profile url; value = Faculty object
 
 def load_links_to_ignore(filepath):
@@ -49,8 +52,40 @@ def department_page_extract(page, url="https://faculty.rpi.edu/departments"):
         if urlparse(full).scheme in ("http", "https"):
             if full not in banned:
                 next_links.add(full)
-                print(full)
     return next_links
+
+
+def extract_faculty_pages(url, faculty_set):
+    """
+    @brief: Takes a department directory page and extracts faculty pages to extract information from
+
+    @param: department url to process
+    @param: faculty_links: set of faculty links to append to
+    """
+    try:
+        page = requests.get(url)
+        page.raise_for_status()
+        soup = BeautifulSoup(page.text, "html.parser")
+    except Exception as e:
+        print("Error requesting department url: {e}")
+        exit
+
+    outlinks = []
+    ignore = load_links_to_ignore(FACULTY_IGNORE_FILE)
+    for a in soup.find_all("a", href=True):
+        href = a["href"].strip()
+        if href.startswith(("mailto:", "tel:", "javascript:")):
+            continue
+        full_url = urljoin(url, href)
+        full = urldefrag(full_url).url
+        parsed = urlparse(full)
+        if parsed.scheme in ("http", "https"):
+            # only want to save links in correct format for faculty
+            if (parsed.netloc == "faculty.rpi.edu" and parsed.path.count("/") == 1 and parsed.path != "/" and not parsed.query):
+                if full not in ignore:
+                 faculty_set.add(full)
+        
+    
 
 def init_crawl(url="https://faculty.rpi.edu/departments"):
     '''
@@ -69,29 +104,60 @@ def init_crawl(url="https://faculty.rpi.edu/departments"):
         exit #flag for unexpected termination of the function
 
     # Save result to output file:
-    base_html = "/Data/base_page.html"
-    with open(base_html, "w", encoding="utf-8") as f:
+    with open(BASE_HTML, "w", encoding="utf-8") as f:
         f.write(soup.prettify())
 
-    print(f"Saved to {base_html}")
+    print(f"Saved to {BASE_HTML}")
     return (department_page_extract(soup), set([url]))
 
-def bfs(visited, hops):
+def extraction_routine(faculty_set):
     """
-    @brief: main crawling procedure following the BFS algorithm with limited hops
+    @brief: invokes the extraction function to take info from a faculty page and save it in a Faculty object
 
-    @param: visited: set of links that have already been visited by the search
-    @param: hops: number of hops taken from base of the search
-    @effects: faculty dictionary by adding new faculty information where applicable 
+    @param: set of faculty urls
+    @effects: adds entry to faculty dict indexed by the link
     """
-    pass
+
+    for f in faculty_set:
+        # double check page has not already been extracted
+        if f not in FACULTY_DICTIONARY.keys():
+            obj = parse_page(f)
+            print("Extacted Info For ==>", obj.first_name)
+            FACULTY_DICTIONARY[f] = obj
+
+
+
+def simple_crawl_routine(departments):
+    faculty_set = set()
+    for u in departments:
+        print("🫧 processing==>"+ u)
+        extract_faculty_pages(u, faculty_set)
+
+    print('='*100)
+    print("collecting faculty links complete! 🔥")
+    print("commensing faculty info extraction...")
+    extraction_routine(faculty_set)
+
+    print("crawl + scrape complete! 👑🦄")
+
+
+def save_csv():
+    """
+    @brief: loads dictionary into a csv file
+    """
 
 
 if __name__ == "__main__":
     tup1 = init_crawl()
+
+    # These links are to department pages that contain faculty bio pages
     to_crawl = tup1[0]
+
+    # This is the url that has already been visited
     visited = tup1[1]
 
-    print(to_crawl)
-    print()
-    print(visited)
+    simple_crawl_routine(to_crawl)
+
+
+
+    
