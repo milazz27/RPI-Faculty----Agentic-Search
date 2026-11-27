@@ -1,143 +1,241 @@
+
 """
-This file holds functionality to collect faculty information from their RPI directory pages.
+This file holds functionality to collect faculty information
+from their RPI directory pages.
 """
 
-from faculty import * #custom class definition import
+from faculty import Faculty
 from bs4 import BeautifulSoup
 import requests
-from urllib.parse import urljoin, urlparse, urldefrag
+
+from urllib.parse import urlparse
 from pathlib import Path
 
+
 TEST_URL = "https://faculty.rpi.edu/ali-tajer"
+
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 REQUEST_HTML = PROJECT_ROOT / "Testing" / "test_extract.html"
 
+# Request settings
+REQUEST_TIMEOUT = 15
+SAVE_HTML = False
+
+
 def get_string(soup, selector):
     """
-    @brief: extracts the string desired from the full html page
+    @brief: Extracts the desired string from the full HTML page.
 
-    @param: soup: page to search
-    @param: selector: tag to look for 
-    @returns: string when found and None when not found
+    @param soup: Page to search.
+    @param selector: CSS selector to look for.
+    @returns: String when found, otherwise None.
     """
-    s = soup.select_one(selector)
-    return s.get_text(strip=True) if s else None
+    try:
+        s = soup.select_one(selector)
+        return s.get_text(strip=True) if s else None
+
+    except Exception as e:
+        print(f"Error extracting selector '{selector}': {e}")
+        return None
+
 
 def collect_page(url):
     """
-    @brief: This function collects the html of the faculty page for processing
+    @brief: Collects the HTML of a faculty page for processing.
 
-    @param: url: link to the page to request
-    @returns: the html of the page
+    @param url: Link to the page to request.
+    @returns: BeautifulSoup object, or None if unsuccessful.
     """
     try:
-        page = requests.get(url)
+        page = requests.get(url, timeout=REQUEST_TIMEOUT)
+        page.raise_for_status()
+
         soup = BeautifulSoup(page.text, "html.parser")
-    except Exception as e:
-        print(f"Error requesting url: {e}")
-        exit
 
-    with open(REQUEST_HTML, "w", encoding="utf-8") as f:
-        f.write(soup.prettify())
+        # Optional: save HTML for debugging
+        if SAVE_HTML:
+            try:
+                REQUEST_HTML.parent.mkdir(parents=True, exist_ok=True)
 
-    return soup
+                with open(REQUEST_HTML, "w", encoding="utf-8") as f:
+                    f.write(soup.prettify())
+
+            except OSError as e:
+                print(f"Warning: Could not save HTML: {e}")
+
+        return soup
+
+    except requests.exceptions.Timeout:
+        print(f"Request timed out: {url}")
+
+    except requests.exceptions.HTTPError as e:
+        print(f"HTTP error requesting {url}: {e}")
+
+    except requests.exceptions.RequestException as e:
+        print(f"Error requesting URL {url}: {e}")
+
+    return None
+
 
 def parse_research(soup):
     """
-    @brief: goes through page and collects all research areas and affiliated research
-        centers.
-    
-    @param: soup: page to parse
-    @returns: dict containing research areas and centers
+    @brief: Extracts research areas and affiliated research centers.
+
+    @param soup: BeautifulSoup object to parse.
+    @returns: Dictionary containing research areas and centers.
     """
+    ret = {
+        "Research Areas": [],
+        "Research Centers": []
+    }
+
     window = soup.select_one("#v-pills-research")
+
     if window is None:
-        return {} # no research information displayed
+        return ret
 
-    ret = {}
-
-    # other focus areas extractions
+    # Extract research areas
     for f in window.select(".field"):
         label = f.select_one(".field__label")
         item = f.select_one(".field__item")
-        if label and item:
-            items = []
-            for i in item.select("li"):
-                items.append(i.get_text(strip=True))
-            if not items:
-                for s in item.get_text().split(","):
-                    if s.strip():
-                        items.append(s.strip())
-            ret["Research Areas"] = items
 
-    # extracting the affiliated research centers
+        if not label or not item:
+            continue
+
+        # Only collect fields specifically labeled research areas
+        if "research area" not in label.get_text(strip=True).lower():
+            continue
+
+        items = [
+            i.get_text(strip=True)
+            for i in item.select("li")
+            if i.get_text(strip=True)
+        ]
+
+        # Handle comma-separated values when no list exists
+        if not items:
+            items = [
+                s.strip()
+                for s in item.get_text().split(",")
+                if s.strip()
+            ]
+
+        ret["Research Areas"].extend(items)
+
+    # Extract affiliated research centers
     for l in window.select("div.fw-bold"):
         ul = l.find_next_sibling("ul")
-        if ul:
-            research_centers = []
-            for i in ul.select("li"):
-                research_centers.append(i.get_text(strip=True))
 
-            ret["Research Centers"] = research_centers
+        if ul:
+            for i in ul.select("li"):
+                center = i.get_text(strip=True)
+
+                if center:
+                    ret["Research Centers"].append(center)
 
     return ret
 
+
 def parse_page(url):
     """
-    @brief: orchestrates the extraction of key information from each faculty page
+    @brief: Orchestrates the extraction of key information from each faculty page.
 
-    @param: url: url for the page to process
-    @return: returns the faculty object to caller
+    @param url: URL for the page to process.
+    @returns: Faculty object, or None if processing fails.
     """
+
+    # Validate URL before making a request
+    parsed_url = urlparse(url)
+
+    if parsed_url.scheme not in ("http", "https") or parsed_url.netloc != "faculty.rpi.edu":
+        print(f"Invalid faculty URL: {url}")
+        return None
+
     soup = collect_page(url)
 
-    #extracting the name
-    name = get_string(soup, "h1.page-title span")
-    firstname = name.split()[0]
-    lastname = name.split()[1]
+    if soup is None:
+        return None
 
-    # init new faculty obj
-    faculty_obj = Faculty(firstname, lastname, url)
+    try:
+        # Extract name
+        name = get_string(soup, "h1.page-title span")
 
-    #main department
-    dept = get_string(soup, ".field--name-field-primary-department a")
-    faculty_obj.core_department = dept
+        if not name:
+            print(f"Could not find faculty name: {url}")
+            return None
 
-    # email
-    email = get_string(soup, ".field--name-field-email")
-    faculty_obj.email = email
+        name_parts = name.split(maxsplit=1)
 
-    # personal website
-    website = get_string(soup, ".field--name-field-website a")
-    faculty_obj.personal_website = website
+        if len(name_parts) < 2:
+            print(f"Unexpected faculty name format: {name}")
+            return None
 
-    # bio
-    bio = get_string(soup, ".field--name-field-bio")
-    faculty_obj.bio = bio
+        firstname = name_parts[0]
+        lastname = name_parts[1]
 
-    # title
-    title = get_string(soup, ".field--name-field-alternate-title")
-    faculty_obj.title = title
+        # Initialize faculty object
+        faculty_obj = Faculty(firstname, lastname, url)
 
-    # extract research areas + centers
-    research_tags = parse_research(soup)
-    for ele in research_tags['Research Areas']:
-        faculty_obj.research_areas.append(ele)
+        # Main department
+        faculty_obj.core_department = get_string(
+            soup, ".field--name-field-primary-department a"
+        )
 
-    for ele in research_tags['Research Centers']:
-        faculty_obj.research_centers.append(ele)
+        # Email
+        faculty_obj.email = get_string(
+            soup, ".field--name-field-email"
+        )
 
-    office = get_string(soup, ".field--name-field-location")
-    faculty_obj.office = office
+        # Personal website
+        faculty_obj.personal_website = get_string(
+            soup, ".field--name-field-website a"
+        )
 
-    phone_number = get_string(soup, ".field--name-field-phone-number")
-    faculty_obj.phone_number = phone_number
+        # Bio
+        faculty_obj.bio = get_string(
+            soup, ".field--name-field-bio"
+        )
 
-    # debug (temp) to examine contents of the obj
-    faculty_obj.debug()
+        # Title
+        faculty_obj.title = get_string(
+            soup, ".field--name-field-alternate-title"
+        )
 
-    return faculty_obj
+        # Research areas and centers
+        research_tags = parse_research(soup)
 
-    
+        faculty_obj.research_areas.extend(
+            research_tags.get("Research Areas", [])
+        )
+
+        faculty_obj.research_centers.extend(
+            research_tags.get("Research Centers", [])
+        )
+
+        # Office
+        faculty_obj.office = get_string(
+            soup, ".field--name-field-location"
+        )
+
+        # Phone number
+        faculty_obj.phone_number = get_string(
+            soup, ".field--name-field-phone-number"
+        )
+
+        # Debug
+        faculty_obj.debug()
+
+        return faculty_obj
+
+    except Exception as e:
+        print(f"Error processing faculty page {url}: {e}")
+        return None
+
+
 if __name__ == "__main__":
-    parse_page(TEST_URL)
+    faculty = parse_page(TEST_URL)
+
+    if faculty:
+        print("Faculty extraction successful!")
+    else:
+        print("Faculty extraction failed.")
