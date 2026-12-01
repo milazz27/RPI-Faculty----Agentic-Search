@@ -12,7 +12,7 @@ from urllib.parse import urlparse
 from pathlib import Path
 
 
-TEST_URL = "https://faculty.rpi.edu/ali-tajer"
+TEST_URL = "https://faculty.rpi.edu/lydia-manikonda"
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 REQUEST_HTML = PROJECT_ROOT / "Testing" / "test_extract.html"
@@ -201,6 +201,14 @@ def parse_page(url):
             soup, ".field--name-field-research-summary"
         )
 
+        faculty_obj.primary_research_focus_areas = get_string(
+            soup, ".field--name-field-primary-research-focus"
+        )
+
+        faculty_obj.other_focus_areas = get_string(
+            soup, ".field--name-field-focus-area"
+        )
+
         # Primary Department
         faculty_obj.primary_department = get_string(
             soup, ".field--name-field-primary-department"
@@ -231,9 +239,6 @@ def parse_page(url):
         faculty_obj.phone_number = get_string(
             soup, ".field--name-field-phone-number"
         )
-
-        # Debug
-        #faculty_obj.debug()
 
         return faculty_obj
 

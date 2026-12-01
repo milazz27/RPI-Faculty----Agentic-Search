@@ -4,24 +4,24 @@ import asyncio
 from dotenv import load_dotenv
 from agents import Agent, Runner
 
-print("STARTING SCRIPT")
+
 
 load_dotenv()  # reads .env into environment variables
 
 
 # Check that the API key was loaded
 try:
-    api_key = os.environ["PERSONAL_KEY"]
+    api_key = os.environ["OPENAI_API_KEY"]
     print("Key Properly Loaded!")
 except KeyError as e:
-    print("ERROR: PERSONAL_KEY is not set")
+    print("ERROR: OPENAI_API_KEY is not set")
     raise
 
 
 # Two specialist agents
-serbian_agent = Agent(
-    name="Serbian agent",
-    instructions="You only speak Serbian."
+spanish_agent = Agent(
+    name="Spanish agent",
+    instructions="You only speak Spanish."
 )
 
 english_agent = Agent(
@@ -34,11 +34,18 @@ english_agent = Agent(
 triage_agent = Agent(
     name="Triage agent",
     instructions="Handoff to the appropriate agent based on the language of the request.",
-    handoffs=[serbian_agent, english_agent],
+    handoffs=[spanish_agent, english_agent],
 )
 
 
 async def main():
+
+    # Spanish input -> Spanish agent
+    result = await Runner.run(
+        triage_agent,
+        input="Hola, ¿cómo estás?"
+    )
+    print(result.final_output)
 
     # English input -> English agent
     result = await Runner.run(
@@ -49,7 +56,7 @@ async def main():
 
     # Directly calling Spanish agent with English input
     result = await Runner.run(
-        serbian_agent,
+        spanish_agent,
         input="Hello, how are you?"
     )
     print(result.final_output)
