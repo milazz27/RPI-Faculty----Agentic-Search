@@ -4,3 +4,4 @@ test_extract.html
 .env
 uv.lock
 .venv
+base_html.html

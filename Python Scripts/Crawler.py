@@ -8,13 +8,17 @@ from bs4 import BeautifulSoup
 import requests
 from urllib.parse import urljoin, urlparse, urldefrag
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from ExtractInfo import parse_page
+import csv
 
 # GLOBAL VARIABLES #
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 IGNORE_FILE = PROJECT_ROOT / "Data" / "base_links_to_ignore.txt"
 FACULTY_IGNORE_FILE = PROJECT_ROOT / "Data" / "faculty_links_to_ignore.txt"
+FACULTY_URLS = PROJECT_ROOT / "Data" / "faculty_urls.txt"
 BASE_HTML = PROJECT_ROOT / "Data" / "base_html.html"
+FACULTY_DATA = PROJECT_ROOT / "Data" / "faculty_scraped_data.csv"
 FACULTY_DICTIONARY = dict() #key = faculty_profile url; value = Faculty object
 
 def load_links_to_ignore(filepath):
@@ -122,12 +126,74 @@ def extraction_routine(faculty_set):
         # double check page has not already been extracted
         if f not in FACULTY_DICTIONARY.keys():
             obj = parse_page(f)
-            print("Extacted Info For ==>", obj.first_name)
-            FACULTY_DICTIONARY[f] = obj
+            if obj:
+                print("Extacted Info For ==>", obj.first_name)
+                FACULTY_DICTIONARY[f] = obj
 
+def save_csv(faculty_dictionary):
+    """
+    @brief: Saves faculty dictionary contents into a CSV file.
+
+    @param faculty_dictionary: Dictionary where keys are faculty URLs
+                               and values are Faculty objects.
+    @param filename: Output CSV file path.
+    """
+
+    if not faculty_dictionary:
+        print("No faculty data to save.")
+        return
+
+    try:
+        headers = ["faculty_profile_url"] + list(
+            vars(next(iter(faculty_dictionary.values()))).keys()
+        )
+
+        with open(FACULTY_DATA, "w", newline="", encoding="utf-8") as file:
+            writer = csv.DictWriter(file, fieldnames=headers)
+            writer.writeheader()
+
+            for url, faculty in faculty_dictionary.items():
+                row = {
+                    "faculty_profile_url": url,
+                    **vars(faculty)
+                }
+
+                writer.writerow(row)
+
+        print(f"Successfully saved {len(faculty_dictionary)} faculty members.")
+
+    except (OSError, csv.Error) as e:
+        print(f"Error saving CSV: {e}")
+
+
+def save_faculty_urls(faculty_urls):
+    if not faculty_urls:
+        return
+
+    try:
+        cache = NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=FACULTY_URLS.parent, delete=False
+        )
+        temp_path = Path(cache.name)
+        try:
+            with cache:
+                for url in sorted(faculty_urls):
+                    cache.write(f"{url}\n")
+            temp_path.replace(FACULTY_URLS)
+        finally:
+            temp_path.unlink(missing_ok=True)
+    except OSError as error:
+        print(f"Could not save faculty URLs to {FACULTY_URLS}: {error}")
+    else:
+        print(f"Saved {len(faculty_urls)} faculty URLs to {FACULTY_URLS}.")
 
 
 def simple_crawl_routine(departments):
+    """
+    @brief: simple crawl routine that extracts info from the faculty dir pages
+
+    @param: departments: department pages to collect faculty directory pages from
+    """
     faculty_set = set()
     for u in departments:
         print("🫧 processing==>"+ u)
@@ -135,29 +201,45 @@ def simple_crawl_routine(departments):
 
     print('='*100)
     print("collecting faculty links complete! 🔥")
-    print("commensing faculty info extraction...")
-    extraction_routine(faculty_set)
+    save_faculty_urls(faculty_set)
+    extract_and_save(faculty_set)
+
+
+def extract_and_save(faculty_urls):
+    print("commencing faculty info extraction...")
+    extraction_routine(faculty_urls)
 
     print("crawl + scrape complete! 👑🦄")
+    print("writing data to csv file")
+    save_csv(FACULTY_DICTIONARY)
 
 
-def save_csv():
-    """
-    @brief: loads dictionary into a csv file
-    """
+def main():
+    while True:
+        mode = input("Choose a fresh or cached crawl [fresh/cached]: ").strip().lower()
+        if mode in ("fresh", "cached"):
+            break
+        print("Enter 'fresh' or 'cached'.")
+
+    if mode == "cached":
+        try:
+            with FACULTY_URLS.open(encoding="utf-8-sig") as cache:
+                urls = (line.strip() for line in cache)
+                faculty_urls = list(dict.fromkeys(url for url in urls if url))
+        except FileNotFoundError:
+            print("Data/faculty_urls.txt was not found. Starting a fresh crawl.")
+        except (OSError, UnicodeError) as error:
+            print(f"Could not read Data/faculty_urls.txt ({error}). Starting a fresh crawl.")
+        else:
+            if faculty_urls:
+                print(f"Using {len(faculty_urls)} cached faculty URLs from Data/faculty_urls.txt.")
+                extract_and_save(faculty_urls)
+                return
+            print("Data/faculty_urls.txt contains no URLs. Starting a fresh crawl.")
+
+    departments, _ = init_crawl()
+    simple_crawl_routine(departments)
 
 
 if __name__ == "__main__":
-    tup1 = init_crawl()
-
-    # These links are to department pages that contain faculty bio pages
-    to_crawl = tup1[0]
-
-    # This is the url that has already been visited
-    visited = tup1[1]
-
-    simple_crawl_routine(to_crawl)
-
-
-
-    
+    main()

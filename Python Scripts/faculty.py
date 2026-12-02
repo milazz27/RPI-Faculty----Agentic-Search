@@ -14,6 +14,8 @@ class Faculty:
     instagram_url = None
     bio = None
     research_summary = None
+    primary_research_focus_areas = None
+    other_focus_areas = None
     primary_department = None
 
     core_department = None
