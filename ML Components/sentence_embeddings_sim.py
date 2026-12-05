@@ -5,6 +5,7 @@ At first, will just work with the same dataset as clustering of TF-IDF vectors.
 from pathlib import Path
 import tensorflow_hub as hub
 import pandas as pd
+import numpy as np
 
 # Data Source Files
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -30,6 +31,7 @@ def setup():
     @brief: instantiates embedding model, creates faculty vectors, and instantiates clustering model
     """
     global USE_EMBEDDINGS_FILE, KMEANS_MODEL
+    print("Starting the setup routine...")
 
     # load faculty data
     df = pd.read_csv(DOCS_FILE)
@@ -37,6 +39,8 @@ def setup():
 
     # load USE model
     USE_EMBEDDINGS_MODEL = hub.load(MODEL_URL)
+    faculty_embeddings = USE_EMBEDDINGS_MODEL(df["document"].tolist()).numpy()
+    np.save(FACULTY_VECS, faculty_embeddings)
 
 if __name__ == "__main__":
     setup()
