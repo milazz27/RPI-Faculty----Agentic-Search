@@ -5,3 +5,4 @@ test_extract.html
 uv.lock
 .venv
 base_html.html
+Data/Embeddings/
