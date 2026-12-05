@@ -1,5 +1,13 @@
 """Run the faculty search prototype on localhost using the saved clustering models."""
 
+"""Run the faculty search prototype on localhost using the saved clustering models."""
+
+import os
+
+# Must run before scikit-learn is imported: on macOS, KMeans can freeze when
+# its multi-core (OpenMP) code runs inside a web-server thread.
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+
 import argparse
 import json
 import sys
@@ -21,6 +29,7 @@ STATIC_FILES = {
     "/index.html": ("index.html", "text/html"),
     "/style.css": ("style.css", "text/css"),
     "/faculty-map.js": ("faculty-map.js", "text/javascript"),
+    "/team.js": ("team.js", "text/javascript"),
 }
 
 
