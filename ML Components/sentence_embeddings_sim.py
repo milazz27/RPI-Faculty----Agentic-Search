@@ -31,11 +31,12 @@ MODEL_URL = "https://tfhub.dev/google/universal-sentence-encoder/4"
 USE_EMBEDDINGS_MODEL = None
 KMEANS_MODEL = None
 X = None
+CLUSTERED_DATA = None
 ALL_DATA = None
 
 def setup():
     """Embed faculty documents, fit K-means, and save the trained artifacts."""
-    global USE_EMBEDDINGS_MODEL, KMEANS_MODEL, X
+    global USE_EMBEDDINGS_MODEL, KMEANS_MODEL, X, CLUSTERED_DATA
 
     print("[1/5] Reading faculty documents", flush=True)
     df = pd.read_csv(DOCS_FILE)
@@ -82,12 +83,25 @@ def setup():
     USE_EMBEDDINGS_MODEL = embedding_model
     KMEANS_MODEL = kmeans
     X = faculty_embeddings
+    CLUSTERED_DATA = df
     print("Sentence embedding setup complete.", flush=True)
 
 
-def process_query(q):
-    """Embed the query and predict its cluster using the saved models."""
-    global USE_EMBEDDINGS_MODEL, KMEANS_MODEL
+def ensure_search_artifacts():
+    """Build the embedding artifacts when any of them are missing."""
+    artifacts = (
+        USE_EMBEDDINGS_FILE / "saved_model.pb",
+        KMEANS_MODEL_FILE,
+        FACULTY_VECS,
+        FACULTY_CLUSTERING_DATA,
+    )
+    if not all(path.is_file() for path in artifacts):
+        setup()
+
+
+def load_search_artifacts():
+    """Load the embedding models, vectors, and faculty data once per process."""
+    global USE_EMBEDDINGS_MODEL, KMEANS_MODEL, X, CLUSTERED_DATA, ALL_DATA
 
     if USE_EMBEDDINGS_MODEL is None:
         print("Loading the saved Universal Sentence Encoder...", flush=True)
@@ -96,34 +110,40 @@ def process_query(q):
         USE_EMBEDDINGS_MODEL = hub.load(str(USE_EMBEDDINGS_FILE))
     if KMEANS_MODEL is None:
         KMEANS_MODEL = joblib.load(KMEANS_MODEL_FILE)
+    if X is None:
+        X = np.load(FACULTY_VECS, allow_pickle=False)
+    if CLUSTERED_DATA is None:
+        CLUSTERED_DATA = pd.read_pickle(FACULTY_CLUSTERING_DATA)
+    if ALL_DATA is None:
+        ALL_DATA = pd.read_pickle(FACULTY_DATA)
 
+
+def process_query(q):
+    """Embed the query and find the three nearest K-means clusters."""
+    load_search_artifacts()
     query_vector = USE_EMBEDDINGS_MODEL([q.strip()]).numpy()
-    query_cluster = KMEANS_MODEL.predict(query_vector)[0]
-    return query_vector, query_cluster
+    centroid_distances = KMEANS_MODEL.transform(query_vector)[0]
+    nearest_clusters = centroid_distances.argsort(kind="stable")[:3]
+    return query_vector, nearest_clusters
 
 
 def rank_matches(q, limit=5):
-    """Rank faculty in the predicted cluster by cosine similarity to the query."""
-    global X
-
+    """Rank faculty across the three nearest clusters by query cosine similarity."""
     if not q.strip():
         return pd.DataFrame()
 
-    query_vector, query_cluster = process_query(q)
+    query_vector, nearest_clusters = process_query(q)
     if not query_vector.any():
         return pd.DataFrame()
 
-    clustered = pd.read_pickle(FACULTY_CLUSTERING_DATA)
-    matches = clustered.loc[clustered["cluster_id"] == query_cluster].copy()
+    matches = CLUSTERED_DATA.loc[CLUSTERED_DATA["cluster_id"].isin(nearest_clusters)].copy()
     if matches.empty:
         return matches
 
-    if X is None:
-        X = np.load(FACULTY_VECS, allow_pickle=False)
     cluster_vectors = X[matches["vector_index"].to_numpy()]
     matches["similarity"] = cosine_similarity(query_vector, cluster_vectors).ravel()
     return matches.sort_values("similarity", ascending=False).head(limit).merge(
-        pd.read_pickle(FACULTY_DATA), on="faculty_profile_url", how="left"
+        ALL_DATA, on="faculty_profile_url", how="left"
     )
 
 
@@ -143,14 +163,7 @@ def main():
         setup()
         return
 
-    artifacts = (
-        USE_EMBEDDINGS_FILE / "saved_model.pb",
-        KMEANS_MODEL_FILE,
-        FACULTY_VECS,
-        FACULTY_CLUSTERING_DATA,
-    )
-    if not all(path.is_file() for path in artifacts):
-        setup()
+    ensure_search_artifacts()
 
     while True:
         try:
@@ -165,5 +178,6 @@ def main():
 
 if __name__ == "__main__":
     main()
+    #setup()
 
 

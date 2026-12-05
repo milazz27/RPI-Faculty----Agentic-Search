@@ -11,7 +11,6 @@ const resultsLayout = document.getElementById('results-layout');
 const stage = document.getElementById('faculty-plot');
 const canvas = document.getElementById('map-canvas');
 const context = canvas.getContext('2d');
-const labelLayer = document.getElementById('map-labels');
 const miniCard = document.getElementById('mini-card');
 const list = document.getElementById('faculty-list');
 const legend = document.getElementById('department-legend');
@@ -21,19 +20,16 @@ const detailResearch = document.getElementById('detail-research');
 const detailProfile = document.getElementById('detail-profile');
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-const LABELED_MATCHES = 6;        // how many top matches get a name label on the map
 const CAMERA_DISTANCE = 450;      // perspective strength (bigger = flatter)
 const DEFAULT_VIEW = { yaw: -0.6, pitch: 0.5, zoom: 1.1 };
 
 let matches = [];
-let currentQuery = '';
-let selectedId = null;
+let selectedOrbId = null;
 let hoveredId = null;             // faculty id, 'sun', or null
 let view = { ...DEFAULT_VIEW };
 let projected = [];               // screen positions from the last frame
 let stars = [];
 let size = { width: 0, height: 0, ratio: 1 };
-let lastInteraction = 0;
 let velocity = { yaw: 0, pitch: 0 };
 let frameRequested = false;
 let searchToken = 0;
@@ -136,7 +132,6 @@ const CONTACT_ICONS = {
 function selectFaculty(id) {
   const faculty = matches.find(member => member.id === id);
   if (!faculty) return;
-  selectedId = id;
 
   document.getElementById('detail-name').textContent = faculty.name;
   document.getElementById('detail-department').textContent = faculty.department;
@@ -169,7 +164,6 @@ function selectFaculty(id) {
   for (const button of list.querySelectorAll('button')) {
     button.setAttribute('aria-pressed', String(button.dataset.facultyId === id));
   }
-  requestFrame();
 }
 
 // ---------- list + legend ----------
@@ -197,14 +191,6 @@ function renderMatches() {
     const item = node('li', '', department);
     item.prepend(departmentDot(color));
     legend.append(item);
-  }
-
-  labelLayer.replaceChildren();
-  for (const faculty of matches) {
-    const label = node('span', 'map-label', faculty.name);
-    label.dataset.facultyId = faculty.id;
-    faculty.labelElement = label;
-    labelLayer.append(label);
   }
 }
 
@@ -245,7 +231,7 @@ function project([x, y, z]) {
 }
 
 function orbRadius(faculty, perspective) {
-  const base = faculty.id === selectedId ? 13 : faculty.id === hoveredId ? 12 : 9;
+  const base = faculty.id === selectedOrbId ? 13 : faculty.id === hoveredId ? 12 : 9;
   return Math.max(5, base * perspective * Math.min(1.25, Math.max(0.85, view.zoom)));
 }
 
@@ -284,7 +270,7 @@ function drawSun(point) {
 }
 
 function drawOrb(faculty, point, radius) {
-  const active = faculty.id === selectedId || faculty.id === hoveredId;
+  const active = faculty.id === selectedOrbId || faculty.id === hoveredId;
   context.save();
   if (active) {
     context.shadowColor = faculty.color;
@@ -300,26 +286,25 @@ function drawOrb(faculty, point, radius) {
   context.arc(point.x, point.y, radius, 0, Math.PI * 2);
   context.fill();
   context.restore();
-  context.lineWidth = faculty.id === selectedId ? 2.5 : 1;
-  context.strokeStyle = faculty.id === selectedId ? '#ffffff' : 'rgba(10, 16, 32, 0.8)';
+  context.lineWidth = faculty.id === selectedOrbId ? 2.5 : 1;
+  context.strokeStyle = faculty.id === selectedOrbId ? '#ffffff' : 'rgba(10, 16, 32, 0.8)';
   context.stroke();
 }
 
-function drawFrame(time) {
+function drawFrame() {
   frameRequested = false;
   if (body.classList.contains('is-home') || resultsLayout.hidden || !matches.length || !size.width) return;
 
-  const idle = time - lastInteraction > 3500;
-  const interacting = drag || pointers.size;
-  if (!interacting) {
-    // Glide after a drag, then fall back to a slow orbit when idle.
+  const canAnimate = selectedOrbId === null && pointers.size === 0;
+  const autoOrbit = canAnimate && !reducedMotion.matches;
+  if (canAnimate) {
     view.yaw += velocity.yaw;
     view.pitch = clampPitch(view.pitch + velocity.pitch);
     velocity.yaw *= 0.92;
     velocity.pitch *= 0.92;
     if (Math.abs(velocity.yaw) < 0.0001) velocity.yaw = 0;
     if (Math.abs(velocity.pitch) < 0.0001) velocity.pitch = 0;
-    if (idle && !hoveredId && !reducedMotion.matches) view.yaw += 0.0018;
+    if (autoOrbit) view.yaw += 0.0018;
   }
 
   context.setTransform(size.ratio, 0, 0, size.ratio, 0, 0);
@@ -335,7 +320,7 @@ function drawFrame(time) {
   items.push(sun);
   items.sort((a, b) => b.point.depth - a.point.depth);
 
-  const selected = items.find(item => item.id === selectedId);
+  const selected = items.find(item => item.id === selectedOrbId);
   if (selected) {
     context.setLineDash([4, 5]);
     context.lineWidth = 1.2;
@@ -358,57 +343,29 @@ function drawFrame(time) {
       projected.push({ id: item.id, x: item.point.x, y: item.point.y, r: radius, depth: item.point.depth });
     }
   }
-  placeOverlays();
+  placeMiniCard();
 
-  if (!reducedMotion.matches || velocity.yaw || velocity.pitch) requestFrame();
+  if (canAnimate && (autoOrbit || velocity.yaw || velocity.pitch)) requestFrame();
 }
 
-function placeOverlays() {
-  const cardId = hoveredId || selectedId;
-  const byId = new Map(projected.map(item => [item.id, item]));
-  const taken = [];   // boxes already used, so labels never overlap
-  const overlaps = box => taken.some(other =>
-    box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top);
-
-  const sun = byId.get('sun');
-  if (sun) taken.push({ left: sun.x - sun.r - 6, top: sun.y - sun.r - 6, right: sun.x + sun.r + 6, bottom: sun.y + sun.r + 6 });
-
-  const point = cardId && byId.get(cardId);
-  if (point) {
-    if (miniCard.dataset.for !== cardId) fillMiniCard(cardId);
-    miniCard.hidden = false;
-    const width = miniCard.offsetWidth;
-    const height = miniCard.offsetHeight;
-    let left = point.x + point.r + 10;
-    let top = point.y - height - 6;
-    if (left + width > size.width - 8) left = point.x - point.r - 10 - width;
-    if (top < 8) top = point.y + point.r + 8;
-    left = Math.max(8, Math.min(left, size.width - width - 8));
-    top = Math.max(8, Math.min(top, size.height - height - 8));
-    miniCard.style.transform = `translate(${left}px, ${top}px)`;
-    taken.push({ left, top, right: left + width, bottom: top + height });
-  } else {
+function placeMiniCard() {
+  const point = projected.find(item => item.id === selectedOrbId);
+  if (!point) {
     miniCard.hidden = true;
+    return;
   }
 
-  // Labels go to the strongest matches first; one that would collide is skipped.
-  matches.forEach((faculty, index) => {
-    const label = faculty.labelElement;
-    const orb = byId.get(faculty.id);
-    let show = orb && faculty.id !== cardId && index < LABELED_MATCHES;
-    if (show) {
-      label.hidden = false;
-      faculty.labelWidth ||= label.offsetWidth;
-      const box = { left: orb.x + orb.r + 4, top: orb.y - 11, right: orb.x + orb.r + 10 + faculty.labelWidth, bottom: orb.y + 11 };
-      show = !overlaps(box) && box.right < size.width;
-      if (show) taken.push(box);
-    }
-    label.hidden = !show;
-    if (show) {
-      label.style.transform = `translate(${orb.x + orb.r + 6}px, ${orb.y}px) translateY(-50%)`;
-      label.style.opacity = String(Math.max(0.5, Math.min(1, 1 - orb.depth / 220)));
-    }
-  });
+  if (miniCard.dataset.for !== selectedOrbId) fillMiniCard(selectedOrbId);
+  miniCard.hidden = false;
+  const width = miniCard.offsetWidth;
+  const height = miniCard.offsetHeight;
+  let left = point.x + point.r + 10;
+  let top = point.y - height - 6;
+  if (left + width > size.width - 8) left = point.x - point.r - 10 - width;
+  if (top < 8) top = point.y + point.r + 8;
+  left = Math.max(8, Math.min(left, size.width - width - 8));
+  top = Math.max(8, Math.min(top, size.height - height - 8));
+  miniCard.style.transform = `translate(${left}px, ${top}px)`;
 }
 
 function fillMiniCard(id) {
@@ -417,14 +374,6 @@ function fillMiniCard(id) {
   const department = document.getElementById('mini-department');
   const name = document.getElementById('mini-name');
   const title = document.getElementById('mini-title');
-  if (id === 'sun') {
-    color.style.setProperty('--dot-color', '#ffd678');
-    department.textContent = 'Search query';
-    name.textContent = currentQuery;
-    title.textContent = matches.length + (matches.length === 1 ? ' faculty match' : ' faculty matches');
-    title.hidden = false;
-    return;
-  }
   const faculty = matches.find(member => member.id === id);
   color.style.setProperty('--dot-color', faculty.color);
   department.textContent = faculty.department;
@@ -463,7 +412,6 @@ stage.addEventListener('pointerdown', event => {
   stage.setPointerCapture(event.pointerId);
   pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
   velocity = { yaw: 0, pitch: 0 };
-  lastInteraction = performance.now();
   if (pointers.size === 1) {
     drag = { startX: event.clientX, startY: event.clientY, lastX: event.clientX, lastY: event.clientY, moved: false };
   } else if (pointers.size === 2) {
@@ -479,12 +427,11 @@ stage.addEventListener('pointermove', event => {
         hoveredId = hit;
         requestFrame();
       }
-      stage.style.cursor = hit ? 'pointer' : 'grab';
+      stage.style.cursor = selectedOrbId !== null || (hit && hit !== 'sun') ? 'pointer' : 'grab';
     }
     return;
   }
   pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-  lastInteraction = performance.now();
   if (pointers.size === 2 && drag?.pinch) {
     view.zoom = Math.max(0.5, Math.min(3, drag.zoom * pinchDistance() / drag.pinch));
   } else if (drag && !drag.pinch) {
@@ -509,15 +456,26 @@ stage.addEventListener('pointermove', event => {
 function endPointer(event) {
   if (!pointers.has(event.pointerId)) return;
   pointers.delete(event.pointerId);
-  if (event.type === 'pointerup' && drag && !drag.moved && !drag.pinch) {
-    const hit = hitTest(event.clientX, event.clientY);
-    if (hit && hit !== 'sun') selectFaculty(hit);
+  if (event.type === 'pointerup' && drag && !drag.moved) {
+    const rect = stage.getBoundingClientRect();
+    const insideMap = event.clientX >= rect.left && event.clientX < rect.right &&
+      event.clientY >= rect.top && event.clientY < rect.bottom;
+    if (insideMap) {
+      if (selectedOrbId !== null) {
+        selectedOrbId = null;
+      } else {
+        const hit = hitTest(event.clientX, event.clientY);
+        if (hit && hit !== 'sun') {
+          selectedOrbId = hit;
+          selectFaculty(hit);
+        }
+      }
+    }
   }
   if (!pointers.size) {
     drag = null;
-    stage.style.cursor = 'grab';
+    stage.style.cursor = selectedOrbId === null ? 'grab' : 'pointer';
   }
-  lastInteraction = performance.now();
   requestFrame();
 }
 
@@ -533,19 +491,19 @@ stage.addEventListener('pointerleave', event => {
 window.addEventListener('blur', () => {
   pointers.clear();
   drag = null;
+  requestFrame();
 });
 
 stage.addEventListener('wheel', event => {
   event.preventDefault();
   view.zoom = Math.max(0.5, Math.min(3, view.zoom * Math.exp(-event.deltaY * 0.0015)));
-  lastInteraction = performance.now();
   requestFrame();
 }, { passive: false });
 
 new ResizeObserver(resizeCanvas).observe(stage);
-// Label widths change once the web font loads, so measure again.
-document.fonts?.ready.then(() => { for (const faculty of matches) faculty.labelWidth = 0; requestFrame(); });
+document.fonts?.ready.then(requestFrame);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) requestFrame(); });
+reducedMotion.addEventListener('change', requestFrame);
 
 resetView.addEventListener('click', () => {
   view = { ...DEFAULT_VIEW };
@@ -584,20 +542,23 @@ async function search(query, { updateHistory = true } = {}) {
     if (!response.ok) throw new Error(result.error || 'Faculty search is unavailable.');
 
     matches = result.faculty;
-    currentQuery = result.query;
     if (!matches.length) {
       setStatus('No faculty matches for “' + result.query + '”. Try another research topic.');
       return;
     }
 
+    selectedOrbId = null;
     hoveredId = null;
+    projected = [];
+    stage.style.cursor = 'grab';
+    miniCard.hidden = true;
     miniCard.dataset.for = '';
     view = { ...DEFAULT_VIEW };
+    velocity = { yaw: 0, pitch: 0 };
     renderMatches();
     resultsLayout.hidden = false;
     resetView.hidden = false;
     setStatus(matches.length + (matches.length === 1 ? ' match' : ' matches') + ' for “' + result.query + '”');
-    lastInteraction = performance.now();
     resizeCanvas();
     selectFaculty(matches[0].id);
   } catch (error) {

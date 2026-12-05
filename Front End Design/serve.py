@@ -1,6 +1,4 @@
-"""Run the faculty search prototype on localhost using the saved clustering models."""
-
-"""Run the faculty search prototype on localhost using the saved clustering models."""
+"""Run the faculty search prototype on localhost using sentence embeddings."""
 
 import os
 
@@ -20,7 +18,7 @@ from plotly.offline import get_plotlyjs
 FRONTEND = Path(__file__).resolve().parent
 sys.path.insert(0, str(FRONTEND.parent / "ML Components"))
 
-from clustering_sim import rank_matches
+from sentence_embeddings_sim import ensure_search_artifacts, load_search_artifacts, rank_matches
 from visualization import build_visualization
 
 
@@ -81,6 +79,8 @@ def main():
     parser.add_argument("--port", type=int, default=8000)
     args = parser.parse_args()
     with ThreadingHTTPServer(("127.0.0.1", args.port), FacultySearchHandler) as server:
+        ensure_search_artifacts()
+        load_search_artifacts()
         server.plotly_source = get_plotlyjs().encode("utf-8")
         print(f"Local: http://127.0.0.1:{server.server_port}", flush=True)
         try:
