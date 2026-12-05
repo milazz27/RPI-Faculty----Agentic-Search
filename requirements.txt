@@ -11,3 +11,5 @@ sentence_transformers
 tensorflow>=2.0.0
 tensorflow-hub
 setuptools<81
+google-genai
+pydantic
