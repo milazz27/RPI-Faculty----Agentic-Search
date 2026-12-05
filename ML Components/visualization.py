@@ -1,6 +1,7 @@
 """Convert ranked faculty rows into a Plotly scene and node details."""
 
 import json
+import re
 from ast import literal_eval
 from html import escape
 from math import cos, pi, sin, sqrt, tau
@@ -52,8 +53,16 @@ def faculty_details(row):
             return ", ".join(str(item).strip() for item in value if str(item).strip())
         return text(column)
 
+    def phone(column):
+        value = text(column)
+        digits = "".join(character for character in value if character.isdigit())
+        if len(digits) == 10:
+            return f"{digits[:3]}-{digits[3:6]}-{digits[6:]}"
+        return value
+
     profile_url = text("faculty_profile_url") or text("faculty_directory_page_url")
     parsed = urlsplit(profile_url)
+    email = text("email")
     return {
         "id": profile_url,
         "profile_url": profile_url if parsed.scheme in ("http", "https") and parsed.netloc else "",
@@ -65,7 +74,11 @@ def faculty_details(row):
         "other_focus": text("other_focus_areas").removeprefix("Other Focus Areas").strip(),
         "research_areas": list_text("research_areas"),
         "research_centers": list_text("research_centers"),
-        "summary": shorten(text("research_summary"), width=450, placeholder="…"),
+        "summary": shorten(text("research_summary"), width=1200, placeholder="…"),
+        "bio": shorten(re.sub(r"^Bio(?=[A-Z])", "", text("bio")), width=1500, placeholder="…"),
+        "email": email if "@" in email and " " not in email else "",
+        "phone": phone("phone_number"),
+        "office": text("office"),
     }
 
 
@@ -83,7 +96,10 @@ def build_visualization(query, matches):
     for member in faculty:
         member["color"] = colors[member["department"]]
 
-    x, y, z = zip(*faculty_positions([member["similarity"] for member in faculty]))
+    positions = faculty_positions([member["similarity"] for member in faculty])
+    for member, position in zip(faculty, positions):
+        member["position"] = [round(value, 3) for value in position]
+    x, y, z = zip(*positions)
     planets = go.Scatter3d(
         x=x, y=y, z=z, mode="markers", meta="faculty",
         customdata=[
@@ -92,7 +108,7 @@ def build_visualization(query, matches):
         ],
         marker=dict(size=[7] * len(faculty), color=[member["color"] for member in faculty],
                     line=dict(color="#121b30", width=1)),
-        hovertemplate="<b>%{customdata[1]}</b><br>%{customdata[2]}<br>Cosine similarity %{customdata[3]:.3f}<extra></extra>",
+        hovertemplate="<b>%{customdata[1]}</b><br>%{customdata[2]}<extra></extra>",
     )
     sun = go.Scatter3d(
         x=[0], y=[0], z=[0], mode="markers", text=[escape(query)],

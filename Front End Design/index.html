@@ -5,28 +5,62 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Faculty Finder | Rensselaer Polytechnic Institute</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
-  <script src="plotly.min.js" defer></script>
+  <script src="team.js" defer></script>
   <script src="faculty-map.js" defer></script>
 </head>
-<body>
+<body class="is-home">
   <header class="site-header">
     <div class="wrap header-inner">
-      <a class="brand" href="./">
+      <a class="brand" href="./" id="home-link">
         <span class="brand-logo">RPI</span>
         <span>Faculty Finder<span class="brand-sub">Rensselaer Polytechnic Institute</span></span>
       </a>
       <nav aria-label="Main">
-        <a href="#search">Faculty search</a>
-        <a href="#faculty-map">Faculty map</a>
+        <a href="#faculty-map" class="results-only">Faculty map</a>
+        <a href="#team">Team</a>
+        <a class="btn-github" id="github-link" href="https://github.com/milazz27/RPI-Faculty----Agentic-Search" target="_blank" rel="noopener noreferrer">
+          <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+          <span>GitHub</span>
+        </a>
       </nav>
     </div>
   </header>
 
   <main>
     <section class="hero" id="search" aria-labelledby="search-title">
-      <div class="wrap">
+      <div class="wrap hero-inner">
+        <div class="solar-system" aria-hidden="true">
+          <svg viewBox="-300 -130 600 260" preserveAspectRatio="xMidYMid meet">
+            <defs>
+              <radialGradient id="sun-glow">
+                <stop offset="0" stop-color="#ffe7a3"/>
+                <stop offset=".45" stop-color="#ffd678"/>
+                <stop offset=".7" stop-color="#ffd678" stop-opacity=".25"/>
+                <stop offset="1" stop-color="#ffd678" stop-opacity="0"/>
+              </radialGradient>
+              <path id="orbit-1" d="M-90 0a90 34 0 1 0 180 0a90 34 0 1 0-180 0"/>
+              <path id="orbit-2" d="M-160 0a160 60 0 1 0 320 0a160 60 0 1 0-320 0"/>
+              <path id="orbit-3" d="M-230 0a230 88 0 1 0 460 0a230 88 0 1 0-460 0"/>
+              <path id="orbit-4" d="M-290 0a290 112 0 1 0 580 0a290 112 0 1 0-580 0"/>
+            </defs>
+            <g class="orbit-lines">
+              <use href="#orbit-1"/><use href="#orbit-2"/><use href="#orbit-3"/><use href="#orbit-4"/>
+            </g>
+            <circle r="56" fill="url(#sun-glow)"/>
+            <circle r="20" fill="#ffd678" stroke="#fff0c7" stroke-width="3"/>
+            <circle r="7" fill="#6ee0ca"><animateMotion dur="9s" repeatCount="indefinite"><mpath href="#orbit-1"/></animateMotion></circle>
+            <circle r="9" fill="#8fb9ff"><animateMotion dur="16s" begin="-5s" repeatCount="indefinite"><mpath href="#orbit-2"/></animateMotion></circle>
+            <circle r="6" fill="#f6a8cd"><animateMotion dur="16s" begin="-12s" repeatCount="indefinite"><mpath href="#orbit-2"/></animateMotion></circle>
+            <circle r="10" fill="#ffb380"><animateMotion dur="26s" begin="-3s" repeatCount="indefinite"><mpath href="#orbit-3"/></animateMotion></circle>
+            <circle r="7" fill="#c8adff"><animateMotion dur="26s" begin="-17s" repeatCount="indefinite"><mpath href="#orbit-3"/></animateMotion></circle>
+            <circle r="8" fill="#b7d88b"><animateMotion dur="38s" begin="-9s" repeatCount="indefinite"><mpath href="#orbit-4"/></animateMotion></circle>
+            <circle r="6" fill="#72d5f5"><animateMotion dur="38s" begin="-27s" repeatCount="indefinite"><mpath href="#orbit-4"/></animateMotion></circle>
+          </svg>
+        </div>
+
         <div class="hero-heading">
           <h1 id="search-title">Explore research expertise.</h1>
           <p>Search a research topic to find RPI faculty whose work is related to it.</p>
@@ -34,18 +68,25 @@
         <form class="search" id="search-form" role="search">
           <label class="sr-only" for="q">Research topic</label>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-          <input id="q" name="q" type="search" value="artificial intelligence and machine learning" placeholder="Enter a research topic" maxlength="250" required>
+          <input id="q" name="q" type="search" placeholder="Try “machine learning” or “water quality”" maxlength="250" autocomplete="off" required>
           <button class="btn-primary" type="submit">Find faculty</button>
         </form>
+        <ul class="suggestions" aria-label="Example searches">
+          <li><button type="button" data-query="artificial intelligence and machine learning">AI &amp; machine learning</button></li>
+          <li><button type="button" data-query="climate change and water quality">Climate &amp; water</button></li>
+          <li><button type="button" data-query="biomaterials and tissue engineering">Biomaterials</button></li>
+          <li><button type="button" data-query="quantum computing">Quantum computing</button></li>
+          <li><button type="button" data-query="robotics and control systems">Robotics</button></li>
+        </ul>
       </div>
     </section>
 
-    <div class="wrap">
+    <div class="wrap results-wrap">
       <section class="results" id="faculty-map" aria-labelledby="map-title">
         <div class="map-heading">
           <div>
             <h2 id="map-title">Faculty map</h2>
-            <p class="muted" id="map-help">Faculty closer to the query have higher similarity. Drag to rotate, scroll or pinch to zoom.</p>
+            <p class="muted" id="map-help">The closer an orb is to the query, the stronger the match. Drag to rotate, scroll or pinch to zoom.</p>
           </div>
           <button id="reset-view" class="btn-ghost" type="button" hidden>Reset view</button>
         </div>
@@ -54,7 +95,15 @@
         <div class="results-layout" id="results-layout" hidden>
           <div class="map-column">
             <div class="map-frame">
-              <div id="faculty-plot" aria-label="Interactive 3D map of faculty matches" aria-describedby="map-help"></div>
+              <div class="map-stage" id="faculty-plot" role="img" aria-label="Interactive 3D map of faculty matches. Use the Faculty matches list to select faculty by keyboard." aria-describedby="map-help">
+                <canvas id="map-canvas"></canvas>
+                <div class="map-labels" id="map-labels" aria-hidden="true"></div>
+                <div class="mini-card" id="mini-card" aria-hidden="true" hidden>
+                  <div class="mini-department"><span class="dot" id="mini-color"></span><span id="mini-department"></span></div>
+                  <p class="mini-name" id="mini-name"></p>
+                  <p class="mini-title" id="mini-title"></p>
+                </div>
+              </div>
               <div class="map-key" aria-label="Map key">
                 <span class="query-key"><span class="dot sun-dot" aria-hidden="true"></span>Search query</span>
                 <ul id="department-legend" aria-label="Faculty departments"></ul>
@@ -64,7 +113,7 @@
             <section class="faculty-list" aria-labelledby="list-title">
               <div class="list-heading">
                 <h2 id="list-title">Faculty matches</h2>
-                <span class="muted">Cosine similarity</span>
+                <span class="muted">Strongest match first</span>
               </div>
               <ol id="faculty-list"></ol>
             </section>
@@ -75,14 +124,24 @@
               <div class="detail-department"><span class="dot" id="detail-color" aria-hidden="true"></span><span id="detail-department"></span></div>
               <h2 id="detail-name"></h2>
               <p class="muted" id="detail-title"></p>
-              <p class="score" id="detail-score"></p>
             </div>
+            <ul class="detail-contact" id="detail-contact" aria-label="Contact"></ul>
             <dl id="detail-research"></dl>
-            <a class="profile-link" id="detail-profile" target="_blank" rel="noopener noreferrer">View RPI profile</a>
+            <a class="profile-link" id="detail-profile" target="_blank" rel="noopener noreferrer">View RPI profile <span aria-hidden="true">→</span></a>
           </aside>
         </div>
       </section>
     </div>
   </main>
+
+  <footer class="team-banner" id="team">
+    <div class="wrap team-inner">
+      <div>
+        <p class="team-title">Built by the Faculty Finder team</p>
+        <p class="team-sub">Rensselaer Polytechnic Institute</p>
+      </div>
+      <ul class="team-list" id="team-list"></ul>
+    </div>
+  </footer>
 </body>
 </html>
