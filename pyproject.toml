@@ -9,14 +9,20 @@ authors = [
 requires-python = ">=3.12"
 dependencies = [
     "beautifulsoup4>=4.15.0",
+    "google-genai>=3.7.0",
     "matplotlib>=3.11.2",
     "openai>=3.57.0",
     "openai-agents>=0.25.0",
     "pandas>=3.1.1",
     "plotly>=6.5.2",
+    "pydantic>=2.14.4",
     "python-dotenv>=1.2.4",
     "requests>=2.34.2",
     "scikit-learn>=1.9.1",
+    "sentence-transformers>=6.3.0",
+    "setuptools<81",
+    "tensorflow>=2.0.0",
+    "tensorflow-hub>=0.16.1",
 ]
 
 [project.scripts]
