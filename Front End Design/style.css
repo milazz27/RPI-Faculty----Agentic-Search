@@ -149,7 +149,8 @@ h1, h2, p { margin: 0; }
 .team-banner { background: var(--night); color: #e3e9f5; border-top: 3px solid var(--red); }
 .team-inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px 32px; padding-top: 26px; padding-bottom: 26px; }
 .team-title { font: 400 1.5rem/1.1 var(--serif); color: white; }
-.team-sub { font-size: .8125rem; color: #9aa6bf; margin-top: 4px; }
+.team-course { font-size: .875rem; color: #e3e9f5; margin-top: 6px; }
+.team-sub { font-size: .8125rem; color: #9aa6bf; margin-top: 2px; }
 .team-list { display: flex; flex-wrap: wrap; gap: 10px; list-style: none; padding: 0; margin: 0; }
 .team-list li { display: inline-flex; align-items: center; gap: 8px; padding: 7px 8px 7px 14px; border: 1px solid var(--night-line); border-radius: 999px; background: rgba(255, 255, 255, .03); font-size: .875rem; }
 .member-name { font-weight: 500; color: white; margin-right: 2px; }
